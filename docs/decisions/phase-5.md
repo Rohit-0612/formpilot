@@ -47,6 +47,10 @@ To be completed at the end of the milestone.
 | **P5-D26** (human, 2026-11-06, additions to the approved gate plan) The 24 h expiry: an hourly arq cron sweep (minute 0) and one sweep each time the worker starts, after the stale jobs are failed, because a free-tier host can sleep through cron runs. A document past `expires_at` is deleted with its stored files, IR versions, jobs and audit events (cascade), as the user's own delete; one with a queued or running job waits for the next sweep. Until it is swept, every route of the document and its jobs answers **410** "This form expired: FormPilot deletes forms 24 hours after upload. Upload it again."; `DELETE` still works; other users still get 404. Each expiry leaves one `document_expired` audit event on the owner (actor `system`, no document id, file name or value), so the events count expiries; logs hold counts only | hourly cron only; a counts column on `audit_events` (a schema change); sweep in the API process too | No schema change: the existing columns hold a per-owner event with nothing identifying. The start-up sweep runs in the worker, which owns the jobs; see Open issues for the API side |
 | **P5-D27** (Claude Code, within the approved gate plan, 2026-11-06) `make eval-render`: per persona, the dev forms are rendered as by `render-samples` and the printed text is read back from the PDF. *Fill correctness*: read-back values right for the persona (as the fill eval's value precision; an upper-case field must read back in capitals) out of all printed values, and out of the compared fields with a fillable reference type. *Printed-text errors*: right as `fit.printed`, wrong as read back. *Placement* against the human label boxes: IoU, containment, share of printed characters inside the label box (by centre and whole glyph), also on the forms labelled from scratch alone | score `fit.printed` only (the match level); IoU only | Only the read-back sees what the PDF shows. 9 of the 11 dev label files were pre-annotated with the detector's boxes, so their IoU partly measures that start; the from-scratch forms are reported apart |
 | **P5-D28** (Claude Code, within the approved gate plan, 2026-11-06) `make eval-ux`: actions to complete one dev form with the full persona: one per question card (answered or skipped), one per suggestion, one per profile value confirm all leaves to the user, one confirm all, one render-and-download; inputs typed apart. *Before* is recomputed from today's pipeline with the M3 features turned off: no suggestions, the M2 question plan kept in code (`plan(..., sections=False)`: typed fields grouped as in M2, untyped fields one by one), no confirm all (every value to print confirmed one by one). It is not a historical M2 measurement | one question per field for *before*, as the plan's wording said | The M2 plan in code is what M2 asked; one question per field would overstate the *before* count. Cards and inputs equal the questions eval's M2 and M3 counts on every dev form |
+| **P5-D29** (human, 2026-11-12; stricter than Claude Code's proposal) A value with more characters than its comb's cells is flagged by the fit pass ("more characters than the boxes; it will not be printed"), needs review and is never confirmed by confirm all. The renderer never drops characters: it re-checks every text value at the size it draws it, in the box as drawn, and a value that does not fit (comb overflow, or text wider than its box) is not drawn but returned in `Rendered.skipped`, and the render job logs a warning with the field ids | flag only in the fit pass (the proposal); print and let the user see the cut | A cut value looks complete and is wrong. Found by `eval-render`'s unit test, not on dev; dev numbers unchanged after the fix (`2de4b4c`) |
+| **P5-D30** (human, 2026-11-12, after Claude Code's visual check of the renders) Forms 21 and 30's low placement numbers are known limitations, not bugs. Form 21: the text sits on its dotted or underscored line, 2-3 pt above it, or in its table cell; the human boxes are thin strips on the line, hence IoU 0.44. Form 30: the text starts 2 pt inside the table cell, in blank space, and overlaps no printed label; the human boxes are inset from the cell border | a rule moving text into the human boxes | The rule the human set: fix only text a full line above its place (form 21) or text over printed label text (form 30); neither happens |
+| **P5-D31** (human, 2026-11-12) The UX metric's *before* keeps the M2 question plan in the code, as built (P5-D28) | one question per field | Confirms P5-D28 |
+| **P5-D32** (human, 2026-11-12) Note for the M4 README: the dev placement IoU is inflated because 9 of 11 dev label files started from the detector's boxes; the release placement number must come from the test set, labelled from scratch | report the dev IoU | A pre-annotated box is partly the detector's own answer |
 
 ### Dev numbers before and after the render fixes (P5-D12 to P5-D21)
 
@@ -177,14 +181,21 @@ Accepted by the human on 2026-11-05, no fix in M3 (from the fresh-eyes review of
 - **01/01/2026 in the renders** is the eval's fixed clock (`run_eval.FIXED_TIME`), so runs are
   reproducible; the product prints the day of filling.
 
-Found by the M3 gate evals (2026-11-06), for the human to accept or schedule:
+Found by the M3 gate evals (2026-11-06); accepted by the human on 2026-11-12 after a visual check
+of the renders (P5-D30):
 
-- **Printed text a line above a dotted-line strip** (form 21, labelled from scratch): the human
-  boxes are thin strips on the writing line; the detected box starts a line higher and text is
-  centred in it, so 0 % of the glyphs lie wholly inside the strip (64.7 % by centre). Related to
-  "Values slightly above their line" above.
-- **First characters left of the human box** (form 30): the detected box starts at the colon,
-  the human box where the line starts; 1 or 2 characters per field fall outside it.
+- **Placement against thin label strips** (form 21, labelled from scratch): the text sits on its
+  dotted or underscored line, 2-3 pt above it, or in its table cell; the human boxes are thin
+  strips on the line, so IoU is 0.44 and 0 % of the glyphs lie wholly inside a strip (64.7 % by
+  centre). Related to "Values slightly above their line" above.
+- **Text left of the human box** (form 30): the text starts 2 pt inside the table cell, in blank
+  space; the human box is inset from the cell border, so 1 or 2 characters per field fall
+  outside it. No printed label text is overlapped.
+- **The fit pass measures a rotated page's boxes as displayed** (found 2026-11-12 while building
+  P5-D29): the IR does not record page rotation, so on a page rotated by 90° the fit pass
+  measures text along the wrong side of the box. The renderer measures the box as drawn, so a
+  value that does not fit is never cut (P5-D29); at worst a value that fits is flagged for
+  review, or one that does not fit is skipped at render time with a warning.
 
 ## Open issues
 
@@ -199,13 +210,8 @@ Found by the M3 gate evals (2026-11-06), for the human to accept or schedule:
   and 32; a replay check shows they are from **form 25 (three batches) and form 32 (one)**. Form
   06's batches were recorded in `51463a8`. Not amended, for the same reason.
 
-- **A value longer than its comb is cut short without a warning** (found 2026-11-06 while
-  building `eval-render`). The fit pass and the overlay renderer both pair characters with cells
-  by `zip(..., strict=False)`: a 10-character value in a 4-cell comb passes the fit check, stays
-  `filled`, is taken by confirm all, and only 4 characters print. Not seen on dev (0 "cut short"
-  in the read-back); a unit test in `test_render_eval.py` shows the read-back catches it.
-  Proposed fix, awaiting the human's decision: the fit pass flags a comb value with more
-  characters than cells ("The value has more characters than the boxes"), so it needs review.
+- ~~A value longer than its comb is cut short without a warning~~ (found 2026-11-06): fixed by
+  P5-D29 in `2de4b4c`.
 - **Start-up sweep and the API** (P5-D26): the sweep runs when the worker starts, not when the
   API starts. Between sweeps the API refuses expired documents (410), so no expired form is
   served either way. If the M4 platform runs the API without an always-on worker, decide then
@@ -231,6 +237,9 @@ Found by the M3 gate evals (2026-11-06), for the human to accept or schedule:
 
 ## Notes for the next phase
 
-To be completed at the end of the milestone.
+- **M4 README, placement (P5-D32):** the dev placement IoU (`eval-render`) is inflated, since 9
+  of 11 dev label files started from the detector's boxes; report the release placement number
+  from the test set, labelled from scratch.
+- To be completed at the end of the milestone.
 
 ## In my own words
