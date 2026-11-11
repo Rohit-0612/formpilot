@@ -86,6 +86,11 @@ async def render_document(
         )
         raise
     await _set_status(sessionmaker, document_id, DocumentStatus.RENDERING, DocumentStatus.DONE)
+    if out.skipped:
+        # Confirmed but not printed (P5-D29); the review screen shows the fit pass's message.
+        log.warning(
+            "fields_not_printed", document_id=str(document_id), field_ids=sorted(out.skipped)
+        )
     log.info(
         "document_rendered",
         document_id=str(document_id),

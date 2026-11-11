@@ -7,7 +7,9 @@ height), shrink in 0.5 pt steps down to the minimum; if the value still does not
 another script, or is Devanagari in a comb row (its conjuncts cannot be split one letter per
 box), the result `fits_box` fails and the field needs review. On flat and scanned forms a box with
 `max_chars` is a comb row (decision D8) and is measured per character cell, each character in
-the cell it is printed in when the form draws them (`Field.cells`, decision P5-D14); an
+the cell it is printed in when the form draws them (`Field.cells`, decision P5-D14); a value
+with more characters than cells fails (P5-D29: the renderer prints one per cell and would lose the
+rest); an
 AcroForm /MaxLen does not say whether the widget is a comb, so there the whole text is
 measured. A field the form
 asks to write in capitals (`Field.uppercase`) is measured as it will be printed, upper-case.
@@ -38,6 +40,11 @@ FONT = "helv"
 STEP = 0.5
 PADDING = 2.0  # points kept free on each side of the text
 HEIGHT_RATIO = 0.8  # a font size up to this share of the box height
+TOO_LONG = "The value is too long for the box, even at the smallest font size."
+COMB_OVERFLOW = (
+    "The value has more characters than the boxes; it will not be printed. Shorten it or write "
+    "it by hand."
+)
 _NO_TEXT_KINDS = frozenset({FieldKind.CHECKBOX, FieldKind.RADIO})
 
 
@@ -123,19 +130,22 @@ def fit(
         while size > minimum and _shaped_width(value, size) > room:
             size = max(minimum, size - STEP)
         if _shaped_width(value, size) > room:
-            return size, "The value is too long for the box, even at the smallest font size."
+            return size, TOO_LONG
         return size, None
     if comb and field.max_chars:
         even = (box.x1 - box.x0) / field.max_chars
         rooms = [c.x1 - c.x0 for c in field.cells] or [even] * field.max_chars
+        if len(value) > len(rooms):  # one character per cell: the rest would be lost (P5-D29)
+            return size, COMB_OVERFLOW
         # Each character in its own cell, with half a point to spare on each side.
-        pairs = [(ch, room - 1.0) for ch, room in zip(value or "M", rooms, strict=False)]
+        text = value or "M"
+        pairs = [(ch, room - 1.0) for ch, room in zip(text, rooms[: len(text)], strict=True)]
     else:
         pairs = [(value, box.x1 - box.x0 - 2 * PADDING)]
     while size > minimum and any(_width(text, size) > room for text, room in pairs):
         size = max(minimum, size - STEP)
     if any(_width(text, size) > room for text, room in pairs):
-        return size, "The value is too long for the box, even at the smallest font size."
+        return size, TOO_LONG
     return size, None
 
 

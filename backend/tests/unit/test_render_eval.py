@@ -107,12 +107,17 @@ def test_a_comb_reads_back_cell_by_cell_with_an_empty_cell_as_a_space() -> None:
     assert text == "Asha Verma"
 
 
-def test_a_value_longer_than_its_comb_is_cut_short_and_missed_by_the_match_level() -> None:
-    """The renderer writes one character per cell and drops the rest; only the read-back sees it."""
-    comb = _field("p0_f000", _box(100, 100, 164, 116), "Asha Verma", max_chars=4)
-    item = _rendered(comb)
+def test_a_value_printed_cut_short_is_missed_by_the_match_level(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A renderer that loses the last character: only the read-back sees it."""
+    real = overlay._write
+    monkeypatch.setattr(
+        overlay, "_write", lambda page, x, y, text, size: real(page, x, y, text[:-1], size)
+    )
+    field = _field("p0_f000", _box(100, 100, 300, 116), "Asha Verma")
 
-    (printed,) = _evaluate(item, _compared("p0_f000"), {"p0_l000": comb.bbox})
+    (printed,) = _evaluate(_rendered(field), _compared("p0_f000"), {"p0_l000": field.bbox})
 
     assert printed.error == "cut short"
     assert printed.match_right and not printed.right

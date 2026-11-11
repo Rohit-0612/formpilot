@@ -18,6 +18,7 @@ from app.ir.models import (
 from app.ir.semantic_types import SemanticType as T
 from app.passes import fit, validate
 from app.passes.context import PassContext
+from app.services.review import confirm_all
 
 NOW = datetime(2026, 10, 27, 20, 0, tzinfo=UTC)  # already 28 Oct in India
 CTX = PassContext(clock=lambda: NOW)
@@ -182,3 +183,29 @@ def test_checkboxes_and_empty_fields_are_left_alone() -> None:
     empty = _field(1, T.FULL_NAME, None)
 
     assert fit.run(_ir(box, empty), CTX).fields == [box, empty]
+
+
+# --- a value longer than its comb (P5-D29) ---------------------------------------------------
+
+
+def test_a_value_with_more_characters_than_comb_cells_needs_review() -> None:
+    """One character per cell: the rest would be lost, though each character fits its cell."""
+    comb = _field(0, T.CURRENT_PINCODE, "4110012", width=60, max_chars=6)
+
+    out = fit.run(_ir(comb), CTX).fields[0]
+
+    assert out.validations[-1] == ValidationResult(
+        validator="fits_box", ok=False, message=fit.COMB_OVERFLOW
+    )
+    assert out.status is FieldStatus.NEEDS_REVIEW
+
+
+def test_confirm_all_never_confirms_a_value_longer_than_its_comb() -> None:
+    comb = _field(0, T.CURRENT_PINCODE, "4110012", width=60, max_chars=6)
+    fits = _field(1, T.CURRENT_PINCODE, "411001", width=60, max_chars=6)
+    checked = fit.run(_ir(comb, fits), CTX)
+
+    out, changes = confirm_all(checked, CTX)
+
+    assert [c.field_id for c in changes] == ["p0_f001"]
+    assert out.fields[0].status is FieldStatus.NEEDS_REVIEW

@@ -8,8 +8,10 @@ as the form draws it (`Field.cells`, decision P5-D14), or in equal cells when th
 draw them (an AcroForm comb). Devanagari
 is laid out by MuPDF's HTML engine, shaped with HarfBuzz in its built-in Noto Serif Devanagari
 (OFL), embedded in the PDF (decision P5-D5). A ticked checkbox or radio gets an "X". A value in
-another script, or Devanagari in a comb row, is not drawn: it is returned in
-`Rendered.skipped`, never guessed at (the fit pass already asked the user to write it by hand).
+another script, Devanagari in a comb row, or a value that does not fit its box at its size (more
+characters than a comb's cells, text wider than the box; decision P5-D29) is not drawn: it is
+returned in `Rendered.skipped`, never guessed at or cut short (the fit pass already flagged it for
+review), and the render job logs a warning.
 
 IR boxes are top-left points on the displayed page (invariant 6); on a rotated page they are
 mapped back to the unrotated page here and the value is written there, in the direction of the
@@ -37,7 +39,7 @@ _TICK_KINDS = frozenset({FieldKind.CHECKBOX, FieldKind.RADIO})
 class Rendered:
     pdf: bytes
     drawn: list[str]  # field ids
-    skipped: list[str]  # field ids whose value the font cannot show
+    skipped: list[str]  # field ids not drawn: the font cannot show the value, or it does not fit
 
 
 def _unrotated_box(page: pymupdf.Page, box: BBox) -> pymupdf.Rect:
@@ -81,6 +83,22 @@ def _draw_text(page: pymupdf.Page, field: Field, value: str, comb: bool) -> None
     _write(page, box.x0 + PADDING, baseline, value, size)
 
 
+def _fits(page: pymupdf.Page, field: Field, value: str, comb: bool) -> bool:
+    """The value fits at the size it is drawn at: never a value cut short (P5-D29). The fit pass
+    flags such a value for review; one that reaches the renderer anyway is not drawn. Measured in
+    the box as drawn, on the unrotated page, where the text runs."""
+
+    def drawn(box: BBox) -> BBox:
+        r = _unrotated_box(page, box)
+        return BBox(page=box.page, x0=r.x0, y0=r.y0, x1=r.x1, y1=r.y1)
+
+    as_drawn = field.model_copy(
+        update={"bbox": drawn(field.bbox), "cells": [drawn(c) for c in field.cells]}
+    )
+    size = field.font_size or min(10.0, as_drawn.bbox.height * fit.HEIGHT_RATIO)
+    return fit.fit(as_drawn, value, size, size, comb)[1] is None
+
+
 def _draw_tick(page: pymupdf.Page, field: Field) -> None:
     box = _unrotated(page, field)
     dx, dy = TICK_INSET * box.width, TICK_INSET * box.height
@@ -106,7 +124,7 @@ def render(original: bytes, ir: FormIR) -> Rendered:
             if kind == "devanagari" and not (comb and field.max_chars):
                 (drawn if _draw_shaped(page, field, value) else skipped).append(field.id)
                 continue
-            if kind != "latin":
+            if kind != "latin" or not _fits(page, field, value, comb):
                 skipped.append(field.id)
                 continue
             _draw_text(page, field, value, comb)

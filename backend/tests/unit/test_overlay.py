@@ -244,3 +244,24 @@ def test_comb_characters_are_centred_in_cells_of_uneven_width() -> None:
     for (x0, _, x1, _), cell in zip(sorted(chars), cells, strict=True):
         assert cell.x0 < x0 and x1 < cell.x1
         assert abs((x0 + x1) / 2 - (cell.x0 + cell.x1) / 2) < 0.01
+
+
+def test_a_confirmed_value_that_does_not_fit_is_skipped_never_cut_short() -> None:
+    """P5-D29: a comb value with more characters than cells, or text wider than its box, that
+    reaches the renderer (the user confirmed it despite the fit warning) is not drawn at all."""
+    original, ir = _filled("flat_persona_form")
+    name = next(f for f in ir.fields if f.label_text == "Full name")
+    comb = Field(
+        id="p0_f900", kind=FieldKind.TEXT, native_name=None, label_text="PIN",
+        context_text=None, bbox=BBox(page=0, x0=300, y0=700, x1=360, y1=714), max_chars=6,
+        value="4110012", value_source=ValueSource.USER_ANSWER, status=FieldStatus.CONFIRMED,
+        font_size=10.0,
+    )  # fmt: skip
+    ir = ir.model_copy(update={"fields": [*ir.fields, comb]})
+    ir, _ = edit_field(ir, name.id, CTX, value="Asha " * 30, confirmed=True)
+
+    out = overlay.render(original, ir)
+
+    assert sorted(out.skipped) == sorted([name.id, comb.id])
+    assert name.id not in out.drawn and comb.id not in out.drawn
+    assert _text_in(out.pdf, name.bbox) == "" and _text_in(out.pdf, comb.bbox) == ""
