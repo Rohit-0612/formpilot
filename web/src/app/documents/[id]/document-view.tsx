@@ -4,7 +4,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import { PageViewer } from "@/components/page-viewer";
 import { useRequireUser } from "@/lib/api/auth";
 import {
   analysisStep,
@@ -16,6 +15,7 @@ import {
 import { userMessage } from "@/lib/api/errors";
 
 import { QuestionsPanel } from "./questions-panel";
+import { ReviewScreen } from "./review-panel";
 
 const SOURCE_KIND: Record<string, string> = {
   flat_text: "PDF with a text layer",
@@ -106,7 +106,7 @@ function Ready({ documentId, document }: { documentId: string; document: Documen
         </h2>
         <QuestionsPanel documentId={documentId} />
       </section>
-      <PageViewer documentId={documentId} ir={ir.data} />
+      <ReviewScreen documentId={documentId} document={document} ir={ir.data} />
     </>
   );
 }

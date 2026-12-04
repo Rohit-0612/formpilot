@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   type IrField,
@@ -9,6 +9,7 @@ import {
   usePageImage,
 } from "@/lib/api/documents";
 import { userMessage } from "@/lib/api/errors";
+import { GROUP_ORDER, type ReviewGroup, reviewGroup } from "@/lib/api/review-state";
 
 /**
  * What the viewer shows: the IR kind, plus "comb" for display only. The IR has no comb kind
@@ -23,16 +24,25 @@ function displayKind(field: IrField, sourceKind: SourceKind): DisplayKind {
   return field.kind === "text" && field.max_chars && sourceKind !== "fillable" ? "comb" : field.kind;
 }
 
+const KIND_NAME: Record<DisplayKind, string> = {
+  text: "Text",
+  comb: "Comb",
+  checkbox: "Checkbox",
+  radio: "Radio group",
+  choice: "Choice",
+  date: "Date",
+  signature: "Signature",
+  unknown: "Unknown",
+};
+
 // Full class names (Tailwind only sees literal strings).
-const KIND_STYLE: Record<DisplayKind, { box: string; swatch: string; name: string }> = {
-  text: { box: "border-blue-600 bg-blue-500/10", swatch: "bg-blue-600", name: "Text" },
-  comb: { box: "border-cyan-600 bg-cyan-500/10", swatch: "bg-cyan-600", name: "Comb" },
-  checkbox: { box: "border-emerald-600 bg-emerald-500/10", swatch: "bg-emerald-600", name: "Checkbox" },
-  radio: { box: "border-purple-600 bg-purple-500/10", swatch: "bg-purple-600", name: "Radio group" },
-  choice: { box: "border-amber-600 bg-amber-500/10", swatch: "bg-amber-600", name: "Choice" },
-  date: { box: "border-teal-600 bg-teal-500/10", swatch: "bg-teal-600", name: "Date" },
-  signature: { box: "border-rose-600 bg-rose-500/10", swatch: "bg-rose-600", name: "Signature" },
-  unknown: { box: "border-slate-600 bg-slate-500/10", swatch: "bg-slate-600", name: "Unknown" },
+export const GROUP_STYLE: Record<ReviewGroup, { box: string; swatch: string; name: string }> = {
+  suggested: { box: "border-amber-500 bg-amber-400/20", swatch: "bg-amber-500", name: "Suggested" },
+  check: { box: "border-rose-600 bg-rose-500/15", swatch: "bg-rose-600", name: "Needs a check" },
+  ready: { box: "border-blue-600 bg-blue-500/10", swatch: "bg-blue-600", name: "Ready to confirm" },
+  confirmed: { box: "border-emerald-600 bg-emerald-500/15", swatch: "bg-emerald-600", name: "Confirmed" },
+  empty: { box: "border-dashed border-slate-500 bg-transparent", swatch: "bg-slate-400", name: "Empty" },
+  never: { box: "border-dotted border-slate-400 bg-slate-400/10", swatch: "bg-slate-300", name: "Never filled" },
 };
 
 function percent(value: number, total: number): string {
@@ -49,16 +59,17 @@ function boxStyle(bbox: IrField["bbox"], page: PageInfo) {
   };
 }
 
-/** The field's printed label and kind. Values are never shown in Phase 2 (masked or not). */
+/** The field's printed label, kind and review status; never its value. */
 function describe(field: IrField, sourceKind: SourceKind): string {
   const kind = displayKind(field, sourceKind);
-  let name = KIND_STYLE[kind].name;
+  let name = KIND_NAME[kind];
   if (kind === "comb") {
     name = `Comb (${field.max_chars} cells)`;
   } else if (kind === "text" && field.max_chars) {
     name = `Text, max ${field.max_chars} characters`;
   }
-  return field.label_text ? `${field.label_text} · ${name}` : name;
+  const status = GROUP_STYLE[reviewGroup(field)].name;
+  return [field.label_text, name, status].filter(Boolean).join(" · ");
 }
 
 function PageImage({ documentId, page }: { documentId: string; page: number }) {
@@ -101,12 +112,24 @@ function PageImage({ documentId, page }: { documentId: string; page: number }) {
   );
 }
 
-export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedFormIR }) {
-  const [page, setPage] = useState(0);
+export function PageViewer({
+  documentId,
+  ir,
+  page,
+  onPage,
+  selectedId,
+  onSelect,
+}: {
+  documentId: string;
+  ir: MaskedFormIR;
+  page: number;
+  onPage: (page: number) => void;
+  selectedId: string | null;
+  onSelect: (fieldId: string) => void;
+}) {
   const info = ir.pages[page];
   const fields = (ir.fields ?? []).filter((field) => field.bbox.page === page);
-  const kindOf = (field: IrField) => displayKind(field, ir.source_kind);
-  const kinds = [...new Set(fields.map(kindOf))];
+  const groups = GROUP_ORDER.filter((group) => fields.some((f) => reviewGroup(f) === group));
 
   return (
     <section aria-label="Page viewer">
@@ -114,7 +137,7 @@ export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedF
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setPage((p) => p - 1)}
+            onClick={() => onPage(page - 1)}
             disabled={page === 0}
             className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-100 disabled:opacity-40"
           >
@@ -125,7 +148,7 @@ export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedF
           </span>
           <button
             type="button"
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => onPage(page + 1)}
             disabled={page >= ir.pages.length - 1}
             className="rounded-md border border-slate-300 px-3 py-1.5 font-medium hover:bg-slate-100 disabled:opacity-40"
           >
@@ -133,10 +156,10 @@ export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedF
           </button>
         </div>
         <ul className="flex flex-wrap gap-3" aria-label="Legend">
-          {kinds.map((kind) => (
-            <li key={kind} className="flex items-center gap-1.5">
-              <span className={`inline-block h-3 w-3 rounded-sm ${KIND_STYLE[kind].swatch}`} />
-              {KIND_STYLE[kind].name} ({fields.filter((field) => kindOf(field) === kind).length})
+          {groups.map((group) => (
+            <li key={group} className="flex items-center gap-1.5">
+              <span className={`inline-block h-3 w-3 rounded-sm ${GROUP_STYLE[group].swatch}`} />
+              {GROUP_STYLE[group].name} ({fields.filter((f) => reviewGroup(f) === group).length})
             </li>
           ))}
         </ul>
@@ -160,9 +183,15 @@ export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedF
         <PageImage key={page} documentId={documentId} page={page} />
         {fields.map((field) => (
           <div key={field.id}>
-            <div
+            <button
+              type="button"
               title={describe(field, ir.source_kind)}
-              className={`absolute border-2 ${KIND_STYLE[kindOf(field)].box}`}
+              aria-label={describe(field, ir.source_kind)}
+              aria-pressed={field.id === selectedId}
+              onClick={() => onSelect(field.id)}
+              className={`absolute border-2 ${GROUP_STYLE[reviewGroup(field)].box} ${
+                field.id === selectedId ? "ring-2 ring-slate-900 ring-offset-1" : ""
+              } cursor-pointer hover:brightness-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900`}
               style={boxStyle(field.bbox, info)}
             />
             {field.kind === "radio"
@@ -171,7 +200,7 @@ export function PageViewer({ documentId, ir }: { documentId: string; ir: MaskedF
                     <div
                       key={option.value}
                       title={option.label ?? option.value}
-                      className="absolute border border-purple-800"
+                      className="pointer-events-none absolute border border-purple-800"
                       style={boxStyle(option.bbox, info)}
                     />
                   ) : null,
