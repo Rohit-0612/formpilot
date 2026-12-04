@@ -27,7 +27,8 @@ Plus, from the old Phase 7:
 - a live demo (synthetic forms only, below);
 - the CI eval gate (replay mode);
 - a **detection release measurement on `test/`** (the 6 test forms labelled from scratch, without
-  detector pre-fill, before the README is written);
+  detector pre-fill, before the README is written; labelled by Claude Code and spot-checked by
+  the human, decision P5-D34);
 - the README.
 
 | Milestone | Phases | Contents |
@@ -54,6 +55,15 @@ Plus, from the old Phase 7:
   ours.
 - **Semantic label audit:** compare Groq's and Claude Code's semantic labels; the human reviews
   only the disagreements, on a sample; report the label error rate.
+
+**M4 planning input (human decision, 2026-12-04, P5-D35; decided in the M4 plan, not now).**
+Depth, tuning and claims focus on Indian bank and financial forms; the engine stays general.
+The M4 plan weighs:
+- 15-20 more public blank bank forms: dev labels with detector pre-fill, and a new bank test
+  split labelled from scratch as for `test/` (P5-D34);
+- a coverage ceiling (the profile-answerable fields);
+- bank roles in the section-subject layer;
+- moving template memory from After v1 into M4.
 
 **Working rule** (CLAUDE.md §1, "Milestone gates"): each milestone's plan is approved once,
 including any Form IR, database or API change and any new dependency. The milestone is then
@@ -86,7 +96,8 @@ human (about 10 minutes). The final teach-back comes before the README is writte
   "Age", "Date", "Name of the Bank" (human decision, 2026-11-03; no tuning in M3), and an
   existing account's number and branch used on an account-opening form (human, 2026-11-05);
 - template memory: a confirmed field structure (types only, never values), keyed by a form
-  fingerprint and reused on the next upload of the same form (human, 2026-11-05);
+  fingerprint and reused on the next upload of the same form (human, 2026-11-05); proposed for
+  M4 (M4 planning input, P5-D35);
 - a vision pass on blank pages for ambiguous fields (human, 2026-11-05);
 - Phase 6 (scanned PDFs and OCR);
 - Phase 7's provider comparison;
@@ -338,7 +349,9 @@ Deliverables
   against the personas (value precision).
 
 Acceptance
-- [ ] Human opens 10 rendered PDFs from dev forms in a normal PDF reader: values correct and in place.
+- [x] ~~Human opens 10 rendered PDFs from dev forms in a normal PDF reader: values correct and in
+  place.~~ Covered by P5-D11 (the spot-check is waived; a fresh-eyes review by a separate agent
+  and `make render-check` replace it; marked covered by the human's decision, 2026-12-04, P5-D33).
 - [ ] Fill correctness on dev personas measured by an actual eval run (report committed).
 - [ ] Placement IoU on the dev flat forms measured by an actual eval run (report committed).
 - [ ] Playwright test green in CI.
@@ -357,7 +370,12 @@ Teach-back
 Goal: v1 is live, measured on held-out forms, and explained.
 
 Human tasks first
-- [ ] Label the 6 test forms' entry boxes from scratch (no detector pre-fill).
+- [ ] ~~Label the 6 test forms' entry boxes from scratch (no detector pre-fill).~~ Replaced by
+  P5-D34 (human decision, 2026-12-04): Claude Code labels the 6 test forms from scratch, without
+  the detector's output or pre-fill, using only the page images, the text layer and
+  `eval/labelling/README.md`. The human then spot-checks 2 of them (about 15 minutes). Where
+  these labels are stored is decided in the M4 plan (CLAUDE.md §6 keeps `eval/labels/` for
+  human-written labels).
 
 Deliverables
 - Deployment on a free tier (API, worker, Postgres, Redis, web). The platform is decided in the
@@ -375,7 +393,9 @@ Deliverables
 Acceptance
 - [ ] Live demo works end to end for a synthetic form.
 - [ ] A deliberately worse prompt in a PR makes CI fail (demonstrate once, then revert).
-- [ ] Test-set detection numbers in README come from a committed report.
+- [ ] Test-set detection numbers in README come from a committed report. The README says the
+  test labels were made by Claude Code independently of the detector, and how many the human
+  checked (P5-D34).
 - [ ] Fill correctness and placement IoU in README come from committed reports.
 
 **Gate 5b (v1 release):** — [ ] passed

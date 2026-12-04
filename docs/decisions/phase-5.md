@@ -51,6 +51,9 @@ To be completed at the end of the milestone.
 | **P5-D30** (human, 2026-11-12, after Claude Code's visual check of the renders) Forms 21 and 30's low placement numbers are known limitations, not bugs. Form 21: the text sits on its dotted or underscored line, 2-3 pt above it, or in its table cell; the human boxes are thin strips on the line, hence IoU 0.44. Form 30: the text starts 2 pt inside the table cell, in blank space, and overlaps no printed label; the human boxes are inset from the cell border | a rule moving text into the human boxes | The rule the human set: fix only text a full line above its place (form 21) or text over printed label text (form 30); neither happens |
 | **P5-D31** (human, 2026-11-12) The UX metric's *before* keeps the M2 question plan in the code, as built (P5-D28) | one question per field | Confirms P5-D28 |
 | **P5-D32** (human, 2026-11-12) Note for the M4 README: the dev placement IoU is inflated because 9 of 11 dev label files started from the detector's boxes; the release placement number must come from the test set, labelled from scratch | report the dev IoU | A pre-annotated box is partly the detector's own answer |
+| **P5-D33** (human, 2026-12-04) Gate 5's first acceptance item ("the human opens 10 rendered PDFs from dev forms") is covered by P5-D11: the spot-check was waived and replaced by the fresh-eyes review and `make render-check`. PLAN.md marks the item covered | the human opens the 10 PDFs | P5-D11 already replaced the check; the gate list now says so |
+| **P5-D34** (human, 2026-12-04; for M4) Claude Code labels the 6 test forms' entry boxes from scratch, without the detector's output or pre-fill, using only the page images, the text layer and `eval/labelling/README.md`. The human then spot-checks 2 of them (about 15 minutes). The README states that the test labels were AI-made independently of the detector, and how many were human-checked. Replaces Phase 5b's human labelling task | the human labels all 6 from scratch | The human's call. Open for the M4 plan: where these labels are stored, since CLAUDE.md §6 keeps `eval/labels/` for human-written labels, and how the labelling session is kept from seeing any detector output |
+| **P5-D35** (human, 2026-12-04; M4 planning input, decided in the M4 plan, not now) Depth, tuning and claims focus on Indian bank and financial forms while the engine stays general: 15-20 more public blank bank forms (dev labels with detector pre-fill; a new bank test split labelled from scratch as in P5-D34), a coverage ceiling (the profile-answerable fields), bank roles in the section-subject layer, and template memory moved from After v1 into M4 | stay general in depth and claims | The human's call; recorded in PLAN.md under "M4 planning input" |
 
 ### Dev numbers before and after the render fixes (P5-D12 to P5-D21)
 
@@ -217,23 +220,27 @@ of the renders (P5-D30):
   served either way. If the M4 platform runs the API without an always-on worker, decide then
   whether the API's start also sweeps.
 
-## Resume point (2026-11-06)
+## Resume point (2026-12-04)
 
 - **Done in M3:** IR additions (suggestions, uppercase, question text, date parts, groups, comb
   cells, conditions); case hints, suggestions, readable questions (phrase pass), grouping;
   questions, address and fill evals; review routes and audit; overlay renderer with Devanagari
   (P5-D5, smoke test P5-D23), render job and download; `render-samples` and `render-check`;
-  render fixes P5-D12 to P5-D25. Gate items 1-3 of the approved plan (2026-11-06): the expiry
-  sweep and the 410 (P5-D26, `2212921`, `62f6b3e`), `make eval-render` (P5-D27, `31d7722`,
-  report `be97cbc`), `make eval-ux` (P5-D28, `4ceb39c`, report `7778f65`). Numbers: "M3 gate
-  measurements" above.
-- **Stopped for the human (2026-11-06):** the eval-render and UX numbers; the comb overflow
-  (Open issues, fix proposed); the two placement limitations; P5-D28's *before* definition.
-- **Next, after the human's approval:** item 4, the review screen (side panel, suggested band,
-  confirm all per P5-D7); item 5, the Playwright happy path in the Compose smoke job, with two
-  privacy assertions (no unmasked sensitive value in the review page's DOM; no unconfirmed
-  suggestion in the downloaded PDF) and review-screen screenshots saved as CI artifacts, not
-  committed; item 6, the close-out (this record, gate checklist, "In my own words", PR).
+  render fixes P5-D12 to P5-D25. Gate items 1-3 of the approved plan: the expiry sweep and the
+  410 (P5-D26, `2212921`, `62f6b3e`), `make eval-render` (P5-D27, `31d7722`, report `be97cbc`),
+  `make eval-ux` (P5-D28, `4ceb39c`, report `7778f65`); the comb overflow fix (P5-D29,
+  `2de4b4c`). Numbers: "M3 gate measurements" above.
+- **Item 4, the review screen** (2026-12-04): review groups and notes (`9687ac4`), review API
+  hooks (`660a268`), the screen itself: status colours on the page, field panel, suggested band,
+  confirm all per P5-D7 with the count it confirmed, make and download the filled PDF
+  (`ba49d64`).
+- **Stopped for the human (2026-12-04):** the human tries the review screen locally before
+  item 5.
+- **Next, after the human's approval:** item 5, the Playwright happy path in the Compose smoke
+  job, with two privacy assertions (no unmasked sensitive value in the review page's DOM; no
+  unconfirmed suggestion in the downloaded PDF) and review-screen screenshots saved as CI
+  artifacts, not committed; item 6, the close-out (this record, gate checklist, the human's
+  "In my own words", PR).
 
 ## Notes for the next phase
 
@@ -241,5 +248,34 @@ of the renders (P5-D30):
   of 11 dev label files started from the detector's boxes; report the release placement number
   from the test set, labelled from scratch.
 - To be completed at the end of the milestone.
+
+## Teach-back questions (for Gate 5)
+
+The human answers these in "In my own words" below; Claude Code does not write the answers.
+
+**Phases 1-2** (Phase 1's teach-back was deferred by the human, see `phase-1.md`)
+1. Why does analysis run in a worker instead of inside the HTTP request?
+2. What would break if we edited an already-applied Alembic migration?
+3. Why is there one IR instead of letting each input type have its own pipeline?
+4. Why do we store IR versions append-only?
+
+**M1 (Phase 3)**
+1. Why do the rules run before the LLM, and what did the eval show about that?
+2. Why is the model's self-reported confidence not a probability?
+3. Why does the eval report fillable accuracy next to overall accuracy?
+
+**M2 (Phase 4)**
+1. Why is validation deterministic code and not the LLM?
+2. What does the vault encryption protect against, and what does it not?
+3. Why did the fill policy choose a 0.99 confidence floor and "once per form", and what did it
+   cost in coverage?
+
+**M3 (Phase 5)**
+1. Walk through one field from upload to rendered PDF, naming every pass it went through.
+2. Why must a human confirm fields before rendering?
+3. Why does "Confirm all" never take a suggestion, a value with a warning, or an address part
+   the LLM split from free text (P5-D7)?
+4. Why does the renderer skip a value that does not fit instead of printing it cut short
+   (P5-D29)?
 
 ## In my own words
