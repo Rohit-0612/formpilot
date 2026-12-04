@@ -21,6 +21,7 @@ import {
   sourceLabel,
   typeName,
   typeSource,
+  wontPrint,
 } from "@/lib/api/review-state";
 
 const inputClass =
@@ -34,7 +35,7 @@ const GROUP_HEADING: Record<ReviewGroup, string> = {
   suggested: "Suggested from your profile: check and confirm each one",
   check: "Needs a check: confirm or fix each one",
   ready: "Ready: confirm all at once",
-  confirmed: "Confirmed: printed in the filled PDF",
+  confirmed: "Confirmed: printed in the filled PDF, except any marked “Won’t print”",
   empty: "Empty: answer the questions above, or type a value",
   never: "Never filled by FormPilot",
 };
@@ -227,6 +228,11 @@ function FieldRow({
           {value ? ` · ${value}` : ""}
         </span>
       </button>
+      {wontPrint(field) ? (
+        <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800">
+          Won&rsquo;t print
+        </span>
+      ) : null}
       {suggested ? (
         <button
           type="button"
@@ -316,6 +322,7 @@ function ActionBar({
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const ready = fields.filter(bulkConfirmable).length;
   const confirmed = fields.filter((f) => f.status === "confirmed").length;
+  const skipped = fields.filter((f) => f.status === "confirmed" && wontPrint(f)).length;
   const rendering =
     document.status === "rendering" ||
     render.isPending ||
@@ -343,7 +350,7 @@ function ActionBar({
         </button>
         <button
           type="button"
-          disabled={confirmed === 0 || rendering}
+          disabled={confirmed - skipped === 0 || rendering}
           onClick={() => render.mutate(undefined, { onSuccess: setJobId })}
           className={secondaryButton}
         >
@@ -356,7 +363,11 @@ function ActionBar({
         ) : null}
       </div>
       <p className="text-xs text-slate-600">
-        {confirmed} {confirmed === 1 ? "field is" : "fields are"} confirmed and will be printed.
+        {confirmed - skipped} {confirmed - skipped === 1 ? "field is" : "fields are"} confirmed
+        and will be printed.
+        {skipped
+          ? ` ${skipped} confirmed ${skipped === 1 ? "field" : "fields"} won’t be printed: too long for the box.`
+          : ""}{" "}
         Confirm all never takes a suggestion, a value with a warning, or one split by AI: those
         are confirmed one by one.
       </p>

@@ -11,6 +11,7 @@ import {
   reviewGroup,
   shownValue,
   typeSource,
+  wontPrint,
 } from "./review-state.ts";
 import type { components } from "./schema";
 
@@ -84,6 +85,13 @@ test("notes say why a field is not printed and what its condition is", () => {
   const conditional = notes(field({ condition: "(In case of minor)" }));
   assert.ok(conditional[0].text.includes("“(In case of minor)”"));
   assert.ok(notes(field({ status: "confirmed" })).every((n) => !n.text.includes("Not printed")));
+});
+
+test("a confirmed value that does not fit is still marked as not printed", () => {
+  assert.equal(wontPrint(field({ status: "confirmed", validations: warning })), true);
+  assert.equal(wontPrint(field({ status: "confirmed" })), false);
+  const other = [{ validator: "pincode_format", ok: false, message: "Not a PIN code." }];
+  assert.equal(wontPrint(field({ status: "confirmed", validations: other })), false);
 });
 
 test("the type source never shows a value", () => {

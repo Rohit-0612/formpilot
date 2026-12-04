@@ -51,6 +51,11 @@ export function isTick(field: Field): boolean {
   return TICK_KINDS.has(field.kind);
 }
 
+/** A value the renderer will skip: it does not fit its box (P5-D29), even once confirmed. */
+export function wontPrint(field: Field): boolean {
+  return (field.validations ?? []).some((v) => v.validator === FIT_VALIDATOR && !v.ok);
+}
+
 /** A value the API masked (SPEC §8): "XXXX" and at most the last 4 characters. */
 export function isMasked(value: string | null | undefined): boolean {
   return typeof value === "string" && /^XXXX.{0,4}$/.test(value);
