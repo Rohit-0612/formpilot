@@ -7,7 +7,7 @@ import {
   type Answer,
   type Question,
   type QuestionPart,
-  useAnswersJob,
+  useDocumentJob,
   useQuestions,
   useSubmitAnswers,
 } from "@/lib/api/questions";
@@ -206,7 +206,7 @@ export function QuestionsPanel({ documentId }: { documentId: string }) {
   const questions = useQuestions(documentId, true);
   const submit = useSubmitAnswers(documentId);
   const [jobId, setJobId] = useState<string | null>(null);
-  const job = useAnswersJob(documentId, jobId);
+  const job = useDocumentJob(documentId, jobId);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
   if (questions.isPending) {

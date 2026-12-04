@@ -52,8 +52,11 @@ function finished(job: Job | undefined): boolean {
   return job?.status === "done" || job?.status === "failed";
 }
 
-/** Polls the answers job; when it is done, the form and its questions are loaded again. */
-export function useAnswersJob(documentId: string, jobId: string | null) {
+/**
+ * Polls a job of the document (answers, render); when it is done, the form, its questions and
+ * its status are loaded again.
+ */
+export function useDocumentJob(documentId: string, jobId: string | null) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["jobs", jobId],
@@ -62,7 +65,7 @@ export function useAnswersJob(documentId: string, jobId: string | null) {
         params: { path: { job_id: jobId ?? "" } },
       });
       if (!data) {
-        throw new ApiError("Could not check your answers' progress.", response.status);
+        throw new ApiError("Could not check the progress.", response.status);
       }
       if (finished(data)) {
         await queryClient.invalidateQueries({ queryKey: documentQueryKey(documentId) });

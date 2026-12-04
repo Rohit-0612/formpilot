@@ -83,10 +83,14 @@ export function useDocument(documentId: string) {
   });
 }
 
+export function irQueryKey(documentId: string) {
+  return [...documentQueryKey(documentId), "ir"] as const;
+}
+
 /** The analysed form as the masked IR; only fetched once the document is ready. */
 export function useMaskedIr(documentId: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...documentQueryKey(documentId), "ir"],
+    queryKey: irQueryKey(documentId),
     queryFn: async (): Promise<MaskedFormIR> => {
       const { data, response } = await api.GET("/api/v1/documents/{document_id}/ir", {
         params: { path: { document_id: documentId } },
@@ -97,7 +101,8 @@ export function useMaskedIr(documentId: string, enabled: boolean) {
       return data;
     },
     enabled,
-    // A new version arrives after answers; useAnswersJob invalidates this query then.
+    // A new version arrives after answers (useDocumentJob invalidates this query) and after a
+    // review action (the response carries it: lib/api/review.ts).
     staleTime: Infinity,
     retry: false,
   });
